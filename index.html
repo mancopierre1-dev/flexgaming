@@ -3,70 +3,124 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mon Store APK</title>
+  <title>Admin - Publier un fichier</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 0; }
-    header { background: #007bff; color: white; padding: 15px 20px; text-align: center; font-size: 22px; font-weight: bold; }
-    .container { max-width: 800px; margin: 20px auto; padding: 0 15px; }
-    .app-card { background: white; border-radius: 10px; padding: 15px; margin-bottom: 15px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }
-    .app-info { display: flex; align-items: center; gap: 15px; }
-    .app-info img { width: 60px; height: 60px; border-radius: 12px; object-fit: cover; background: #eee; }
-    .app-title { font-size: 18px; font-weight: bold; margin: 0; }
-    .app-meta { color: #666; font-size: 13px; margin: 4px 0; }
-    .btn-dl { background: #28a745; color: white; border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; cursor: pointer; text-decoration: none; white-space: nowrap; }
-    .btn-dl:hover { background: #218838; }
-    #notif { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 12px 24px; border-radius: 25px; display: none; font-size: 14px; }
+    body { font-family: Arial, sans-serif; background: #f4f6f9; padding: 20px; max-width: 500px; margin: auto; }
+    .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    input, select, textarea, button { width: 100%; padding: 10px; margin: 8px 0; border-radius: 5px; border: 1px solid #ccc; box-sizing: border-box; font-size: 14px; }
+    button { background: #28a745; color: white; font-weight: bold; border: none; cursor: pointer; font-size: 16px; }
+    button:disabled { background: #aaa; }
+    #statut { margin-top: 15px; font-weight: bold; text-align: center; }
   </style>
 </head>
 <body>
-  <header>Mon Store APK</header>
-  <div class="container" id="liste-applis">Chargement des applications...</div>
-  <div id="notif">Téléchargement lancé ! Restez sur cette page.</div>
+  <div class="card">
+    <h2>Publier sur le Store</h2>
+    <input type="password" id="token" placeholder="mettre le code ici" required>
+    <hr>
+    <label><strong>Section :</strong></label>
+    <select id="categorie">
+      <option value="PSP">1 - PSP</option>
+      <option value="PS2">2 - PS2</option>
+      <option value="PSVITA">3 - PSVITA</option>
+      <option value="APK PATCH">4 - APK PATCH</option>
+    </select>
+    <input type="text" id="nom" placeholder="Nom du jeu ou de l'application" required>
+    <input type="text" id="version" placeholder="Version ou Région (ex: 1.0 ou EUR/USA)" required>
+    <input type="url" id="icone" placeholder="Lien de l'image / pochette (PNG/JPG)" required>
+    <textarea id="description" placeholder="Description" rows="3" required></textarea>
+    <label><strong>Fichier (APK, ISO, CSO, VPK, ZIP, RAR) :</strong></label>
+    <input type="file" id="fichierApk" required>
+    <button id="btnPublier" onclick="publierAppli()">Publier sur GitHub</button>
+    <div id="statut"></div>
+  </div>
 
   <script>
     const GITHUB_USER = "mancopierre1-dev";
     const GITHUB_REPO = "mon-store-apk";
 
-    async function chargerApplis() {
-      const url = `https://githubusercontent.com{GITHUB_USER}/${GITHUB_REPO}/main/apps.json?t=${Date.now()}`;
-      const res = await fetch(url);
-      const applis = await res.json();
-      const conteneur = document.getElementById('liste-applis');
+    window.onload = () => {
+      document.getElementById('token').value = localStorage.getItem('gh_token') || '';
+    };
 
-      if (applis.length === 0) {
-        conteneur.innerHTML = "<p>Aucune application disponible pour le moment.</p>";
+    async function publierAppli() {
+      const token = document.getElementById('token').value.trim();
+      const categorie = document.getElementById('categorie').value;
+      const nom = document.getElementById('nom').value.trim();
+      const version = document.getElementById('version').value.trim();
+      const icone = document.getElementById('icone').value.trim();
+      const description = document.getElementById('description').value.trim();
+      const fichier = document.getElementById('fichierApk').files[0];
+      const statut = document.getElementById('statut');
+      const btn = document.getElementById('btnPublier');
+
+      if (!token || !nom || !version || !fichier) {
+        statut.style.color = "red";
+        statut.innerText = "Veuillez remplir tous les champs et mettre le code.";
         return;
       }
 
-      conteneur.innerHTML = applis.map(app => `
-        <div class="app-card">
-          <div class="app-info">
-            <img src="${app.icone}" alt="${app.nom}" onerror="this.src='https://placeholder.com'">
-            <div>
-              <p class="app-title">${app.nom}</p>
-              <p class="app-meta">v${app.version} • ${app.taille}</p>
-              <p style="font-size: 14px; margin: 5px 0 0;">${app.description}</p>
-            </div>
-          </div>
-          <button class="btn-dl" onclick="telecharger('${app.lien_apk}', '${app.nom}.apk')">Télécharger</button>
-        </div>
-      `).join('');
+      localStorage.setItem('gh_token', token);
+      btn.disabled = true;
+      const headers = { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json' };
+
+      try {
+        statut.style.color = "#333";
+        statut.innerText = "1/3 Création de la Release...";
+        const tag = `v${Date.now()}`;
+        const resRelease = await fetch(`https://github.com{GITHUB_USER}/${GITHUB_REPO}/releases`, {
+          method: 'POST', headers,
+          body: JSON.stringify({ tag_name: tag, name: `[${categorie}] ${nom} ${version}` })
+        });
+        const releaseData = await resRelease.json();
+        if (!resRelease.ok) throw new Error(releaseData.message);
+
+        statut.innerText = "2/3 Envoi du fichier (ne fermez pas la page)...";
+        const uploadUrl = releaseData.upload_url.replace('{?name,label}', `?name=${encodeURIComponent(fichier.name)}`);
+        const resUpload = await fetch(uploadUrl, {
+          method: 'POST',
+          headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/octet-stream' },
+          body: fichier
+        });
+        const uploadData = await resUpload.json();
+        if (!resUpload.ok) throw new Error(uploadData.message);
+
+        const lienDirectApk = uploadData.browser_download_url;
+        const tailleMo = (fichier.size / (1024 * 1024)).toFixed(1) + " Mo";
+
+        statut.innerText = "3/3 Mise à jour de la boutique...";
+        const resJson = await fetch(`https://github.com{GITHUB_USER}/${GITHUB_REPO}/contents/apps.json`, { headers });
+        const jsonData = await resJson.json();
+        const contenuActuel = JSON.parse(decodeURIComponent(escape(atob(jsonData.content))));
+
+        contenuActuel.unshift({
+          id: Date.now(),
+          categorie,
+          nom,
+          nom_fichier: fichier.name,
+          version,
+          taille: tailleMo,
+          icone,
+          description,
+          lien_apk: lienDirectApk
+        });
+
+        const nouveauContenu = btoa(unescape(encodeURIComponent(JSON.stringify(contenuActuel, null, 2))));
+        const resPut = await fetch(`https://github.com{GITHUB_USER}/${GITHUB_REPO}/contents/apps.json`, {
+          method: 'PUT', headers,
+          body: JSON.stringify({ message: `Ajout de ${nom} (${categorie})`, content: nouveauContenu, sha: jsonData.sha })
+        });
+        if (!resPut.ok) throw new Error("Erreur lors de la sauvegarde dans apps.json");
+
+        statut.style.color = "green";
+        statut.innerText = "Publié avec succès dans la section " + categorie + " !";
+      } catch (err) {
+        statut.style.color = "red";
+        statut.innerText = "Erreur : " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
     }
-
-    function telecharger(url, nomFichier) {
-      const notif = document.getElementById('notif');
-      notif.style.display = 'block';
-      setTimeout(() => notif.style.display = 'none', 4000);
-
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = nomFichier;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    }
-
-    chargerApplis();
   </script>
 </body>
 </html>
