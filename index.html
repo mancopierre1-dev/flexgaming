@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mon Store APK</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 0; }
+    header { background: #007bff; color: white; padding: 15px 20px; text-align: center; font-size: 22px; font-weight: bold; }
+    .container { max-width: 800px; margin: 20px auto; padding: 0 15px; }
+    .app-card { background: white; border-radius: 10px; padding: 15px; margin-bottom: 15px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }
+    .app-info { display: flex; align-items: center; gap: 15px; }
+    .app-info img { width: 60px; height: 60px; border-radius: 12px; object-fit: cover; background: #eee; }
+    .app-title { font-size: 18px; font-weight: bold; margin: 0; }
+    .app-meta { color: #666; font-size: 13px; margin: 4px 0; }
+    .btn-dl { background: #28a745; color: white; border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; cursor: pointer; text-decoration: none; white-space: nowrap; }
+    .btn-dl:hover { background: #218838; }
+    #notif { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 12px 24px; border-radius: 25px; display: none; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>Mon Store APK</header>
+  <div class="container" id="liste-applis">Chargement des applications...</div>
+  <div id="notif">Téléchargement lancé ! Restez sur cette page.</div>
+
+  <script>
+    const GITHUB_USER = "mancopierre1-dev";
+    const GITHUB_REPO = "mon-store-apk";
+
+    async function chargerApplis() {
+      const url = `https://githubusercontent.com{GITHUB_USER}/${GITHUB_REPO}/main/apps.json?t=${Date.now()}`;
+      const res = await fetch(url);
+      const applis = await res.json();
+      const conteneur = document.getElementById('liste-applis');
+
+      if (applis.length === 0) {
+        conteneur.innerHTML = "<p>Aucune application disponible pour le moment.</p>";
+        return;
+      }
+
+      conteneur.innerHTML = applis.map(app => `
+        <div class="app-card">
+          <div class="app-info">
+            <img src="${app.icone}" alt="${app.nom}" onerror="this.src='https://placeholder.com'">
+            <div>
+              <p class="app-title">${app.nom}</p>
+              <p class="app-meta">v${app.version} • ${app.taille}</p>
+              <p style="font-size: 14px; margin: 5px 0 0;">${app.description}</p>
+            </div>
+          </div>
+          <button class="btn-dl" onclick="telecharger('${app.lien_apk}', '${app.nom}.apk')">Télécharger</button>
+        </div>
+      `).join('');
+    }
+
+    function telecharger(url, nomFichier) {
+      const notif = document.getElementById('notif');
+      notif.style.display = 'block';
+      setTimeout(() => notif.style.display = 'none', 4000);
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nomFichier;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    chargerApplis();
+  </script>
+</body>
+</html>
