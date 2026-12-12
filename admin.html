@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin - Publier un APK</title>
+  <title>Admin - Publier un fichier</title>
   <style>
     body { font-family: Arial, sans-serif; background: #f4f6f9; padding: 20px; max-width: 500px; margin: auto; }
     .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-    input, textarea, button { width: 100%; padding: 10px; margin: 8px 0; border-radius: 5px; border: 1px solid #ccc; box-sizing: border-box; }
+    input, select, textarea, button { width: 100%; padding: 10px; margin: 8px 0; border-radius: 5px; border: 1px solid #ccc; box-sizing: border-box; font-size: 14px; }
     button { background: #28a745; color: white; font-weight: bold; border: none; cursor: pointer; font-size: 16px; }
     button:disabled { background: #aaa; }
     #statut { margin-top: 15px; font-weight: bold; text-align: center; }
@@ -15,15 +15,22 @@
 </head>
 <body>
   <div class="card">
-    <h2>Publier une application</h2>
+    <h2>Publier sur le Store</h2>
     <input type="password" id="token" placeholder="mettre le code ici" required>
     <hr>
-    <input type="text" id="nom" placeholder="Nom de l'application" required>
-    <input type="text" id="version" placeholder="Version (ex: 1.0.0)" required>
-    <input type="url" id="icone" placeholder="Lien de l'icône (PNG/JPG)" required>
-    <textarea id="description" placeholder="Description de l'application" rows="3" required></textarea>
-    <label>Fichier APK :</label>
-    <input type="file" id="fichierApk" accept=".apk" required>
+    <label><strong>Section :</strong></label>
+    <select id="categorie">
+      <option value="PSP">1 - PSP</option>
+      <option value="PS2">2 - PS2</option>
+      <option value="PSVITA">3 - PSVITA</option>
+      <option value="APK PATCH">4 - APK PATCH</option>
+    </select>
+    <input type="text" id="nom" placeholder="Nom du jeu ou de l'application" required>
+    <input type="text" id="version" placeholder="Version ou Région (ex: 1.0 ou EUR/USA)" required>
+    <input type="url" id="icone" placeholder="Lien de l'image / pochette (PNG/JPG)" required>
+    <textarea id="description" placeholder="Description" rows="3" required></textarea>
+    <label><strong>Fichier (APK, ISO, CSO, VPK, ZIP, RAR) :</strong></label>
+    <input type="file" id="fichierApk" required>
     <button id="btnPublier" onclick="publierAppli()">Publier sur GitHub</button>
     <div id="statut"></div>
   </div>
@@ -32,13 +39,13 @@
     const GITHUB_USER = "mancopierre1-dev";
     const GITHUB_REPO = "mon-store-apk";
 
-    // Mémoriser le code uniquement dans votre téléphone/navigateur
     window.onload = () => {
       document.getElementById('token').value = localStorage.getItem('gh_token') || '';
     };
 
     async function publierAppli() {
       const token = document.getElementById('token').value.trim();
+      const categorie = document.getElementById('categorie').value;
       const nom = document.getElementById('nom').value.trim();
       const version = document.getElementById('version').value.trim();
       const icone = document.getElementById('icone').value.trim();
@@ -48,31 +55,31 @@
       const btn = document.getElementById('btnPublier');
 
       if (!token || !nom || !version || !fichier) {
+        statut.style.color = "red";
         statut.innerText = "Veuillez remplir tous les champs et mettre le code.";
         return;
       }
 
       localStorage.setItem('gh_token', token);
-
       btn.disabled = true;
       const headers = { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json' };
 
       try {
         statut.style.color = "#333";
         statut.innerText = "1/3 Création de la Release...";
-        const tag = `v${version}-${Date.now()}`;
+        const tag = `v${Date.now()}`;
         const resRelease = await fetch(`https://github.com{GITHUB_USER}/${GITHUB_REPO}/releases`, {
           method: 'POST', headers,
-          body: JSON.stringify({ tag_name: tag, name: `${nom} ${version}` })
+          body: JSON.stringify({ tag_name: tag, name: `[${categorie}] ${nom} ${version}` })
         });
         const releaseData = await resRelease.json();
         if (!resRelease.ok) throw new Error(releaseData.message);
 
-        statut.innerText = "2/3 Envoi du fichier APK (patientez)...";
+        statut.innerText = "2/3 Envoi du fichier (ne fermez pas la page)...";
         const uploadUrl = releaseData.upload_url.replace('{?name,label}', `?name=${encodeURIComponent(fichier.name)}`);
         const resUpload = await fetch(uploadUrl, {
           method: 'POST',
-          headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/vnd.android.package-archive' },
+          headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/octet-stream' },
           body: fichier
         });
         const uploadData = await resUpload.json();
@@ -87,17 +94,26 @@
         const contenuActuel = JSON.parse(decodeURIComponent(escape(atob(jsonData.content))));
 
         contenuActuel.unshift({
-          id: Date.now(), nom, version, taille: tailleMo, icone, description, lien_apk: lienDirectApk
+          id: Date.now(),
+          categorie,
+          nom,
+          nom_fichier: fichier.name,
+          version,
+          taille: tailleMo,
+          icone,
+          description,
+          lien_apk: lienDirectApk
         });
 
         const nouveauContenu = btoa(unescape(encodeURIComponent(JSON.stringify(contenuActuel, null, 2))));
-        await fetch(`https://github.com{GITHUB_USER}/${GITHUB_REPO}/contents/apps.json`, {
+        const resPut = await fetch(`https://github.com{GITHUB_USER}/${GITHUB_REPO}/contents/apps.json`, {
           method: 'PUT', headers,
-          body: JSON.stringify({ message: `Ajout de ${nom}`, content: nouveauContenu, sha: jsonData.sha })
+          body: JSON.stringify({ message: `Ajout de ${nom} (${categorie})`, content: nouveauContenu, sha: jsonData.sha })
         });
+        if (!resPut.ok) throw new Error("Erreur lors de la sauvegarde dans apps.json");
 
         statut.style.color = "green";
-        statut.innerText = "Application publiée avec succès !";
+        statut.innerText = "Publié avec succès dans la section " + categorie + " !";
       } catch (err) {
         statut.style.color = "red";
         statut.innerText = "Erreur : " + err.message;
